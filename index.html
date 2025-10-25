@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sugestie Gier</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: rgba(26, 26, 26, 0.95);
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --accent: #00f57f;
+            --accent-hover: #00c966;
+            --accent-glow: rgba(0, 245, 127, 0.4);
+            --border: #333333;
+            --success: #00f57f;
+            --error: #ff6b6b;
+            --cooldown-bg: rgba(0, 245, 127, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-primary) 0%, #1a2a1a 100%);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-gif {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.4;
+            z-index: -1;
+            filter: brightness(0.7) contrast(1.2);
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, rgba(10, 10, 10, 0.9) 0%, rgba(26, 42, 26, 0.8) 100%);
+            z-index: -1;
+        }
+
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: float 6s infinite ease-in-out;
+            opacity: 0.3;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(180deg); }
+        }
+
+        .container {
+            max-width: 500px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            color: var(--accent);
+            text-shadow: 0 0 20px var(--accent-glow);
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from {
+                text-shadow: 0 0 10px var(--accent-glow);
+            }
+            to {
+                text-shadow: 0 0 20px var(--accent-glow), 0 0 30px var(--accent-glow);
+            }
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .form-container {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 35px;
+            box-shadow: 
+                0 20px 40px rgba(0, 0, 0, 0.4),
+                0 0 0 1px rgba(0, 245, 127, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(0, 245, 127, 0.2);
+            backdrop-filter: blur(20px);
+            animation: slideUp 0.8s ease-out 0.2s both;
+            margin-bottom: 25px;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        label {
+            display: block;
+            margin-bottom: 12px;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 1rem;
+        }
+
+        .input-container {
+            position: relative;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 15px 18px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            resize: none;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 
+                0 0 0 3px var(--accent-glow),
+                0 10px 20px rgba(0, 245, 127, 0.2);
+            transform: translateY(-2px);
+        }
+
+        textarea {
+            min-height: 120px;
+            line-height: 1.5;
+        }
+
+        .submit-btn {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+            color: #000;
+            border: none;
+            border-radius: 12px;
+            padding: 16px 25px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 100%;
+            margin-top: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .submit-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 
+                0 10px 25px rgba(0, 245, 127, 0.4),
+                0 5px 10px rgba(0, 245, 127, 0.2);
+        }
+
+        .submit-btn:hover::before {
+            left: 100%;
+        }
+
+        .submit-btn:disabled {
+            background: #444;
+            color: #888;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .submit-btn.loading {
+            color: transparent;
+        }
+
+        .submit-btn.loading::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            top: 50%;
+            left: 50%;
+            margin-left: -10px;
+            margin-top: -10px;
+            border: 2px solid #000;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* COOLDOWN CONTAINER - NA DOLE */
+        .cooldown-section {
+            position: sticky;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            margin-top: 20px;
+        }
+
+        .cooldown-container {
+            background: linear-gradient(135deg, var(--cooldown-bg) 0%, rgba(0, 245, 127, 0.05) 100%);
+            border: 2px solid var(--accent);
+            border-radius: 16px;
+            padding: 25px;
+            text-align: center;
+            display: none;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+        }
+
+        .cooldown-container::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: conic-gradient(transparent, var(--accent), transparent 30%);
+            animation: rotate 4s linear infinite;
+            opacity: 0.1;
+        }
+
+        @keyframes rotate {
+            100% { transform: rotate(360deg); }
+        }
+
+        .cooldown-container.active {
+            display: block;
+            animation: cooldownAppear 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes cooldownAppear {
+            from {
+                opacity: 0;
+                transform: scale(0.8) translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .cooldown-icon {
+            font-size: 2.5rem;
+            margin-bottom: 12px;
+            color: var(--accent);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .cooldown-text {
+            color: var(--text-primary);
+            margin-bottom: 15px;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .cooldown-timer {
+            font-size: 2.2rem;
+            font-weight: bold;
+            color: var(--accent);
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 10px var(--accent-glow);
+            margin-bottom: 15px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        .progress-container {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            height: 8px;
+            margin-bottom: 12px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent) 0%, var(--accent-hover) 100%);
+            width: 0%;
+            transition: width 1s linear;
+            border-radius: 10px;
+            position: relative;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .cooldown-info {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+
+        .message {
+            padding: 18px;
+            border-radius: 12px;
+            margin-top: 15px;
+            text-align: center;
+            font-weight: 500;
+            border: 2px solid;
+            animation: messageSlide 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(10px);
+        }
+
+        @keyframes messageSlide {
+            from {
+                opacity: 0;
+                transform: translateY(-10px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .success {
+            background: rgba(0, 245, 127, 0.1);
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        .error {
+            background: rgba(255, 107, 107, 0.1);
+            border-color: var(--error);
+            color: var(--error);
+        }
+
+        .floating-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent);
+            border-radius: 12px;
+            padding: 15px 20px;
+            color: var(--accent);
+            font-weight: 600;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            animation: slideInRight 0.5s ease-out, slideOutRight 0.5s ease-out 2.5s forwards;
+            backdrop-filter: blur(10px);
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes slideOutRight {
+            to {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+        }
+
+        .scroll-indicator {
+            text-align: center;
+            margin-top: 15px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-5px); }
+            60% { transform: translateY(-3px); }
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .form-container {
+                padding: 25px;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+            
+            .cooldown-timer {
+                font-size: 1.8rem;
+            }
+            
+            .cooldown-container {
+                padding: 20px;
+            }
+        }
+
+        @media (max-height: 700px) {
+            body {
+                align-items: flex-start;
+                padding-top: 10px;
+            }
+            
+            .container {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <img src="https://twistedsifter.com/wp-content/uploads/2013/05/animated-gifs-of-fighting-game-backgrounds-25.gif" alt="Tło gier" class="background-gif">
+    <div class="overlay"></div>
+    <div class="particles" id="particles"></div>
+
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-gamepad"></i> Sugestie Gier</h1>
+            <p class="subtitle">Podziel się swoimi pomysłami na gry!</p>
+        </header>
+
+        <div class="form-container">
+            <form id="suggestionForm">
+                <div class="form-group">
+                    <label for="gameName"><i class="fas fa-heading"></i> Nazwa gry *</label>
+                    <div class="input-container">
+                        <input type="text" id="gameName" name="gameName" required placeholder="Wpisz nazwę gry">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="gameLink"><i class="fas fa-link"></i> Link do gry *</label>
+                    <div class="input-container">
+                        <input type="url" id="gameLink" name="gameLink" required placeholder="https://store.steampowered.com/app/...">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="gameDescription"><i class="fas fa-file-alt"></i> Opis (opcjonalny)</label>
+                    <div class="input-container">
+                        <textarea id="gameDescription" name="gameDescription" placeholder="Opisz grę, jej mechaniki, co Cię w niej interesuje..."></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <i class="fas fa-paper-plane"></i> Wyślij sugestię
+                </button>
+            </form>
+
+            <div id="message" class="message" style="display: none;"></div>
+
+            <div class="scroll-indicator" id="scrollIndicator" style="display: none;">
+                <i class="fas fa-chevron-down"></i> Przewiń w dół, aby zobaczyć timer
+            </div>
+        </div>
+
+        <!-- COOLDOWN NA DOLE STRONY -->
+        <div class="cooldown-section">
+            <div class="cooldown-container" id="cooldownContainer">
+                <div class="cooldown-icon">⏰</div>
+                <div class="cooldown-text">Możesz wysłać kolejną sugestię za:</div>
+                <div class="cooldown-timer" id="cooldownTimer">30:00</div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div class="cooldown-info">
+                    <i class="fas fa-shield-alt"></i> System zapamiętuje czas - nie da się oszukać!
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Konfiguracja Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyA2vxsgAFSIhw9CGfG4vZ1HqHfjg2mBC3Q",
+            authDomain: "sugestie-664c1.firebaseapp.com",
+            projectId: "sugestie-664c1",
+            storageBucket: "sugestie-664c1.firebasestorage.app",
+            messagingSenderId: "404784784869",
+            appId: "1:404784784869:web:f9620ec7aa7dfd03983b0c",
+            measurementId: "G-BTX73V5F7K"
+        };
+
+        // Inicjalizacja Firebase
+        let db;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore();
+            console.log("✅ Firebase zainicjalizowane poprawnie");
+        } catch (error) {
+            console.error("❌ Błąd inicjalizacji Firebase:", error);
+        }
+
+        // Generowanie cząsteczek w tle
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            for (let i = 0; i < 15; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 6 + 's';
+                particle.style.width = Math.random() * 4 + 2 + 'px';
+                particle.style.height = particle.style.width;
+                particlesContainer.appendChild(particle);
+            }
+        }
+
+        // Generowanie losowego ID użytkownika
+        function generateUserId() {
+            return 'user_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        }
+
+        // Wyświetlanie wiadomości
+        function showMessage(message, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = message;
+            messageEl.className = `message ${type}`;
+            messageEl.style.display = 'block';
+            
+            setTimeout(() => {
+                messageEl.style.display = 'none';
+            }, 5000);
+        }
+
+        // Pokazuj floating notification
+        function showFloatingNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'floating-notification';
+            notification.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Sprawdzanie czy Firebase jest dostępne
+        function isFirebaseAvailable() {
+            return typeof firebase !== 'undefined' && firebase.apps.length > 0 && db;
+        }
+
+        // Sprawdzanie cooldown i aktualizacja UI
+        function checkCooldown() {
+            const lastSubmission = localStorage.getItem('lastSuggestionSubmission');
+            const cooldownContainer = document.getElementById('cooldownContainer');
+            const submitBtn = document.getElementById('submitBtn');
+            const scrollIndicator = document.getElementById('scrollIndicator');
+            
+            if (lastSubmission) {
+                const now = Date.now();
+                const timeDiff = now - parseInt(lastSubmission);
+                const cooldownTime = 30 * 60 * 1000; // 30 minut
+                
+                if (timeDiff < cooldownTime) {
+                    // Aktywuj cooldown
+                    submitBtn.disabled = true;
+                    cooldownContainer.classList.add('active');
+                    scrollIndicator.style.display = 'block';
+                    startCooldownTimer(cooldownTime - timeDiff);
+                    return false;
+                } else {
+                    // Cooldown zakończony - wyczyść
+                    localStorage.removeItem('lastSuggestionSubmission');
+                    localStorage.removeItem('cooldownEndTime');
+                    scrollIndicator.style.display = 'none';
+                }
+            }
+            
+            // Brak cooldown
+            submitBtn.disabled = false;
+            cooldownContainer.classList.remove('active');
+            scrollIndicator.style.display = 'none';
+            return true;
+        }
+
+        // Odliczanie czasu cooldown
+        function startCooldownTimer(remainingTime) {
+            const cooldownTimer = document.getElementById('cooldownTimer');
+            const progressBar = document.getElementById('progressBar');
+            const submitBtn = document.getElementById('submitBtn');
+            const cooldownContainer = document.getElementById('cooldownContainer');
+            const scrollIndicator = document.getElementById('scrollIndicator');
+            
+            const endTime = Date.now() + remainingTime;
+            localStorage.setItem('cooldownEndTime', endTime.toString());
+            
+            function updateTimer() {
+                const now = Date.now();
+                const timeLeft = endTime - now;
+                
+                if (timeLeft <= 0) {
+                    // Cooldown zakończony
+                    cooldownContainer.classList.remove('active');
+                    submitBtn.disabled = false;
+                    scrollIndicator.style.display = 'none';
+                    localStorage.removeItem('lastSuggestionSubmission');
+                    localStorage.removeItem('cooldownEndTime');
+                    showFloatingNotification('Możesz wysłać kolejną sugestię! 🎮');
+                    return;
+                }
+                
+                // Aktualizuj timer
+                const minutes = Math.floor(timeLeft / 60000);
+                const seconds = Math.floor((timeLeft % 60000) / 1000);
+                cooldownTimer.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                
+                // Aktualizuj pasek postępu
+                const progress = 100 - (timeLeft / (30 * 60 * 1000)) * 100;
+                progressBar.style.width = `${progress}%`;
+                
+                // Kontynuuj odliczanie
+                requestAnimationFrame(updateTimer);
+            }
+            
+            updateTimer();
+        }
+
+        // Przywracanie cooldown po odświeżeniu strony
+        function restoreCooldown() {
+            const cooldownEndTime = localStorage.getItem('cooldownEndTime');
+            if (cooldownEndTime) {
+                const remainingTime = parseInt(cooldownEndTime) - Date.now();
+                if (remainingTime > 0) {
+                    startCooldownTimer(remainingTime);
+                    showFloatingNotification('Cooldown przywrócony ⏰');
+                } else {
+                    localStorage.removeItem('cooldownEndTime');
+                    localStorage.removeItem('lastSuggestionSubmission');
+                }
+            }
+        }
+
+        // Obsługa formularza
+        document.getElementById('suggestionForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            // Sprawdzenie cooldown
+            if (!checkCooldown()) {
+                showMessage('⏰ Musisz poczekać przed wysłaniem kolejnej sugestii.', 'error');
+                // Przewiń do timera
+                document.querySelector('.cooldown-section').scrollIntoView({ 
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+                return;
+            }
+            
+            const submitBtn = document.getElementById('submitBtn');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.classList.add('loading');
+            
+            try {
+                const gameName = document.getElementById('gameName').value;
+                const gameLink = document.getElementById('gameLink').value;
+                const gameDescription = document.getElementById('gameDescription').value;
+                
+                // Walidacja danych
+                if (!gameName.trim() || !gameLink.trim()) {
+                    throw new Error('Wypełnij wszystkie wymagane pola');
+                }
+                
+                // Walidacja URL
+                try {
+                    new URL(gameLink);
+                } catch {
+                    throw new Error('Podaj poprawny link (https://...)');
+                }
+                
+                const suggestionData = {
+                    gameName: gameName.trim(),
+                    gameLink: gameLink.trim(),
+                    gameDescription: gameDescription.trim(),
+                    userId: generateUserId(),
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                    submittedAt: new Date().toISOString(),
+                    userAgent: navigator.userAgent.substring(0, 100)
+                };
+                
+                console.log("Wysyłanie danych:", suggestionData);
+                
+                // Zapis do Firestore
+                if (!isFirebaseAvailable()) {
+                    throw new Error('Brak połączenia z bazą danych. Spróbuj ponownie za chwilę.');
+                }
+                
+                await db.collection('suggestions').add(suggestionData);
+                
+                console.log("✅ Sugestia zapisana pomyślnie");
+                
+                // Zapisanie czasu wysłania i aktywacja cooldown
+                const submissionTime = Date.now();
+                localStorage.setItem('lastSuggestionSubmission', submissionTime.toString());
+                
+                // Komunikat sukcesu
+                showMessage('✅ Sugestia została wysłana! Dziękujemy za zgłoszenie.', 'success');
+                showFloatingNotification('Sugestia wysłana! 🎉');
+                
+                // Reset formularza
+                document.getElementById('suggestionForm').reset();
+                
+                // Aktywuj cooldown
+                checkCooldown();
+                
+                // Przewiń do timera
+                setTimeout(() => {
+                    document.querySelector('.cooldown-section').scrollIntoView({ 
+                        behavior: 'smooth',
+                        block: 'center'
+                    });
+                }, 500);
+                
+            } catch (error) {
+                console.error('❌ Błąd podczas zapisywania sugestii:', error);
+                
+                if (error.message.includes('permission') || error.message.includes('Firebase')) {
+                    showMessage('❌ Problem z połączeniem z bazą danych. Spróbuj ponownie.', 'error');
+                } else {
+                    showMessage('❌ ' + error.message, 'error');
+                }
+                
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('loading');
+                submitBtn.innerHTML = originalText;
+            }
+        });
+
+        // Inicjalizacja przy załadowaniu strony
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log("Strona załadowana");
+            
+            // Utwórz cząsteczki
+            createParticles();
+            
+            // Przywróć cooldown jeśli istnieje
+            restoreCooldown();
+            
+            // Sprawdź początkowy stan cooldown
+            checkCooldown();
+            
+            // Test połączenia z Firebase
+            if (isFirebaseAvailable()) {
+                console.log("✅ Firebase jest dostępne");
+                showFloatingNotification('System gotowy! 🚀');
+            } else {
+                console.error("❌ Firebase nie jest dostępne");
+                showMessage('❌ Problem z Firebase. Sprawdź konfigurację.', 'error');
+            }
+        });
+
+        // Zapisz stan przed zamknięciem strony
+        window.addEventListener('beforeunload', function() {
+            const cooldownEndTime = localStorage.getItem('cooldownEndTime');
+            if (cooldownEndTime) {
+                localStorage.setItem('cooldownPreserved', 'true');
+            }
+        });
+    </script>
+</body>
+</html>
